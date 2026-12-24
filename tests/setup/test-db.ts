@@ -60,5 +60,5 @@ export async function truncateAll(dl: DataLayer): Promise<void> {
   await dl.pool.query(
     `TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE`,
   );
-  await dl.pool.query('TRUNCATE aion_auth.principal_bindings');
+  await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings');
 }

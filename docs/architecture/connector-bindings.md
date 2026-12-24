@@ -1,0 +1,7 @@
+# UIF-002 — Connector Registry persistence (candidate)
+
+Post-auth admission metadata lives in PostgreSQL, not agent memory. An operator-provisioned connector binding ties one tenant, source family, installation, authenticated principal, durable actor and principal kind to explicit operations, allowed intent capabilities, expiry and a version. Default status is disabled. No credentials, endpoint URLs, payloads, or execution authority are stored.
+
+`reference.read` permits requesting a scoped reference lookup; `intent.submit` permits requesting only listed capabilities. Neither operation grants access to arbitrary executions, direct mutation, approval, dispatch or funds. Runtime must still use Core permission/policy decisions and resource checks. Satellite credentials receive no direct database access. The app role can only SELECT; the migration/provisioning owner can manage the table under separate human-authorized change management. RLS plus explicit request-tenant predicate; no lookup without a trusted tenant context, even with owner access. Each lookup is fresh; revoked, disabled or expired rows never appear as active.
+
+Migration 0018 is a candidate; reconcile 0016 and 0017 and separately review administrative provisioning, version/change audit and ACL before promotion. No production migration or self-service write path. Review durable audit/event capture for binding changes and Runtime admission decisions before live ingress activation.

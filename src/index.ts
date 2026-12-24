@@ -68,6 +68,14 @@ export {
   type InteroperabilityLink,
 } from './repositories/postgres-interoperability-link-repository.js';
 
+export {
+  PostgresConnectorBindingRepository,
+  CONNECTOR_OPERATIONS,
+  type ConnectorOperation,
+  type ConnectorBindingKey,
+  type ActiveConnectorBinding,
+} from './repositories/postgres-connector-binding-repository.js';
+
 // ── Migrations ──────────────────────────────────────────────────────────────
 export {
   runMigrations,

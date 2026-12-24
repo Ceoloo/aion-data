@@ -83,6 +83,19 @@ jobs:
           echo "identity-ACL: $ACL"
           test "$ACL" = "t|t|f|f|f"
 
+      - name: Verify connector registry app ACL (read only)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          ACL=$(psql -h localhost -U postgres -d aion_data_test -At -F '|' -c "
+            SELECT has_table_privilege('aion_app', 'aion_auth.connector_bindings', 'SELECT'),
+              has_table_privilege('aion_app', 'aion_auth.connector_bindings', 'INSERT'),
+              has_table_privilege('aion_app', 'aion_auth.connector_bindings', 'UPDATE'),
+              has_table_privilege('aion_app', 'aion_auth.connector_bindings', 'DELETE'),
+              has_table_privilege('aion_app', 'aion_auth.connector_bindings', 'TRUNCATE');")
+          echo "connector-ACL: $ACL"
+          test "$ACL" = "t|f|f|f|f"
+
       - name: Test (integration against Postgres)
         run: npm test
 

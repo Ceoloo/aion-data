@@ -22,6 +22,7 @@ import { PostgresEvaluationRepository } from './repositories/postgres-evaluation
 import { PostgresAutonomyGrantRepository } from './repositories/postgres-autonomy-grant-repository.js';
 import { PostgresExternalSideEffectRepository } from './repositories/postgres-external-side-effect-repository.js';
 import { PostgresRevenueSessionRepository } from './repositories/postgres-revenue-session-repository.js';
+import { PostgresConnectorBindingRepository } from './repositories/postgres-connector-binding-repository.js';
 import { PostgresInteroperabilityLinkRepository } from './repositories/postgres-interoperability-link-repository.js';
 import { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
 
@@ -59,6 +60,8 @@ export interface DataRepositories {
   implementationCases: PostgresImplementationCaseRepository;
   /** UIF-001: immutable references, not an alternative execution ledger. */
   interoperabilityLinks: PostgresInteroperabilityLinkRepository;
+  /** UIF-002: read-only post-auth connector admission bindings. */
+  connectorBindings: PostgresConnectorBindingRepository;
 }
 
 /** Builds the repository set over any query surface (pool or tx client). */
@@ -82,6 +85,7 @@ export function buildRepositories(db: Queryable): DataRepositories {
     revenueSessions: new PostgresRevenueSessionRepository(db),
     implementationCases: new PostgresImplementationCaseRepository(db),
     interoperabilityLinks: new PostgresInteroperabilityLinkRepository(db),
+    connectorBindings: new PostgresConnectorBindingRepository(db),
   };
 }
 
