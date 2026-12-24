@@ -25,6 +25,7 @@ export function createTestDataLayer(): DataLayer {
 
 /** The canonical tables, most-dependent first (order is moot under CASCADE). */
 export const ALL_TABLES = [
+  'connector_intent_receipts',
   'interoperability_links',
   'implementation_cases',
   'external_side_effects',
@@ -60,5 +61,5 @@ export async function truncateAll(dl: DataLayer): Promise<void> {
   await dl.pool.query(
     `TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE`,
   );
-  await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings');
+  await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings CASCADE');
 }

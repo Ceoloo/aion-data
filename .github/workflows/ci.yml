@@ -96,6 +96,19 @@ jobs:
           echo "connector-ACL: $ACL"
           test "$ACL" = "t|f|f|f|f"
 
+      - name: Verify connector receipt app ACL (insert and read only)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          ACL=$(psql -h localhost -U postgres -d aion_data_test -At -F '|' -c "
+            SELECT has_table_privilege('aion_app', 'connector_intent_receipts', 'SELECT'),
+              has_table_privilege('aion_app', 'connector_intent_receipts', 'INSERT'),
+              has_table_privilege('aion_app', 'connector_intent_receipts', 'UPDATE'),
+              has_table_privilege('aion_app', 'connector_intent_receipts', 'DELETE'),
+              has_table_privilege('aion_app', 'connector_intent_receipts', 'TRUNCATE');")
+          echo "intake-ACL: $ACL"
+          test "$ACL" = "t|t|f|f|f"
+
       - name: Test (integration against Postgres)
         run: npm test
 

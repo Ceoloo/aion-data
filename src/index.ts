@@ -76,6 +76,14 @@ export {
   type ActiveConnectorBinding,
 } from './repositories/postgres-connector-binding-repository.js';
 
+export {
+  PostgresConnectorIntentRepository,
+  type ConnectorIntentKey,
+  type ConnectorIntentInput,
+  type ConnectorIntentReceipt,
+  type ConnectorIntentAcceptance,
+} from './repositories/postgres-connector-intent-repository.js';
+
 // ── Migrations ──────────────────────────────────────────────────────────────
 export {
   runMigrations,
