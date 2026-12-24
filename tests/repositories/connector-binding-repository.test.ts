@@ -36,7 +36,7 @@ describe('UIF-002 connector bindings: real PostgreSQL / non-owner read-only role
         CREATE ROLE ${ROLE} LOGIN PASSWORD '${ROLE}' NOSUPERUSER NOBYPASSRLS;
       END IF;
     END $$`);
-    await admin.pool.query(`GRANT USAGE ON SCHEMA aion_auth TO ${ROLE}`);
+    await admin.pool.query(`GRANT USAGE ON SCHEMA public, aion_auth TO ${ROLE}`);
     await admin.pool.query(`GRANT SELECT ON aion_auth.connector_bindings TO ${ROLE}`);
     scoped = connect();
   });
