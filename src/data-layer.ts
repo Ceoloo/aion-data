@@ -22,6 +22,7 @@ import { PostgresEvaluationRepository } from './repositories/postgres-evaluation
 import { PostgresAutonomyGrantRepository } from './repositories/postgres-autonomy-grant-repository.js';
 import { PostgresExternalSideEffectRepository } from './repositories/postgres-external-side-effect-repository.js';
 import { PostgresRevenueSessionRepository } from './repositories/postgres-revenue-session-repository.js';
+import { PostgresInteroperabilityLinkRepository } from './repositories/postgres-interoperability-link-repository.js';
 import { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
 
 /**
@@ -56,6 +57,8 @@ export interface DataRepositories {
   revenueSessions: PostgresRevenueSessionRepository;
   /** IE-001 / IE-002 — ImplementationCase delivery records. */
   implementationCases: PostgresImplementationCaseRepository;
+  /** UIF-001: immutable references, not an alternative execution ledger. */
+  interoperabilityLinks: PostgresInteroperabilityLinkRepository;
 }
 
 /** Builds the repository set over any query surface (pool or tx client). */
@@ -78,6 +81,7 @@ export function buildRepositories(db: Queryable): DataRepositories {
     externalSideEffects: new PostgresExternalSideEffectRepository(db),
     revenueSessions: new PostgresRevenueSessionRepository(db),
     implementationCases: new PostgresImplementationCaseRepository(db),
+    interoperabilityLinks: new PostgresInteroperabilityLinkRepository(db),
   };
 }
 

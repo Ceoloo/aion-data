@@ -59,6 +59,15 @@ export { PostgresAutonomyGrantRepository } from './repositories/postgres-autonom
 export { PostgresExternalSideEffectRepository } from './repositories/postgres-external-side-effect-repository.js';
 export { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
 
+export {
+  PostgresInteroperabilityLinkRepository,
+  INTEROPERABILITY_SOURCES,
+  type InteroperabilitySource,
+  type InteroperabilityKey,
+  type InteroperabilityTarget,
+  type InteroperabilityLink,
+} from './repositories/postgres-interoperability-link-repository.js';
+
 // ── Migrations ──────────────────────────────────────────────────────────────
 export {
   runMigrations,
