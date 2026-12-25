@@ -47,6 +47,7 @@ export const ALL_TABLES = [
 
 /** Drops and recreates the public schema (a from-scratch slate). */
 export async function resetSchema(dl: DataLayer): Promise<void> {
+  await dl.pool.query('DROP SCHEMA IF EXISTS aion_operator_auth CASCADE');
   await dl.pool.query('DROP SCHEMA IF EXISTS public CASCADE');
   await dl.pool.query('CREATE SCHEMA public');
   await dl.pool.query('DROP SCHEMA IF EXISTS aion_auth CASCADE');
