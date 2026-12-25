@@ -114,3 +114,69 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  reconciled-upgrade:
+    name: Combined schema upgrade · ${{ matrix.core_scope }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - core_scope: existing pin
+            core_ref: 7eca6a208224fda0de00e8549ba73d3542b2f2bb
+          - core_scope: proposed Core pin (test only)
+            core_ref: d609d96517e3fb0bf58f1876f12b1f4c9465b252
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: aion_data_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aion_data_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aion_data_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: prior
+          ref: a9653d0d771613b43cc0b52966fd493c4f6c9b51
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build old Data package against its unchanged default Core pin
+        working-directory: prior
+        run: |
+          npm run setup:core
+          AION_SKIP_CORE_SETUP=1 npm ci
+          npm run build
+      - name: Build candidate with explicit test-only Core pin
+        working-directory: candidate
+        env:
+          AION_CORE_REF: ${{ matrix.core_ref }}
+        run: |
+          npm run setup:core
+          AION_SKIP_CORE_SETUP=1 npm ci
+          npm run lint
+          npm run typecheck
+          npm run build
+      - name: Upgrade from exact prior source and check immutable ledger, ACL, and prior-source read/write
+        working-directory: candidate
+        run: node scripts/test-combined-schema.mjs ../prior
+      - name: Full candidate integration tests (isolated Postgres)
+        working-directory: candidate
+        run: npm test
