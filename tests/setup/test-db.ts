@@ -25,6 +25,9 @@ export function createTestDataLayer(): DataLayer {
 
 /** The canonical tables, most-dependent first (order is moot under CASCADE). */
 export const ALL_TABLES = [
+  'forge_audit_events',
+  'connector_intent_receipts',
+  'interoperability_links',
   'implementation_cases',
   'external_side_effects',
   'autonomy_grants',
@@ -59,5 +62,12 @@ export async function truncateAll(dl: DataLayer): Promise<void> {
   await dl.pool.query(
     `TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE`,
   );
-  await dl.pool.query('TRUNCATE aion_auth.principal_bindings');
+  await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings CASCADE');
+  // Binding history is append-only and outlives its binding, so versions would
+  // carry across tests. Only the table owner can lift the guard, as done here.
+  await dl.pool.query(`BEGIN;
+    ALTER TABLE aion_auth.connector_binding_history DISABLE TRIGGER connector_binding_history_locked;
+    TRUNCATE aion_auth.connector_binding_history;
+    ALTER TABLE aion_auth.connector_binding_history ENABLE TRIGGER connector_binding_history_locked;
+    COMMIT`);
 }

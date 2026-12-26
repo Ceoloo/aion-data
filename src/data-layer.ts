@@ -14,6 +14,7 @@ import { PostgresEventSink } from './repositories/postgres-event-sink.js';
 import { PostgresTelemetrySink } from './repositories/postgres-telemetry-sink.js';
 import { PostgresActorRepository } from './repositories/postgres-actor-repository.js';
 import { PostgresIdentityBindingRepository } from './repositories/postgres-identity-binding-repository.js';
+import { PostgresForgeAuditRepository } from './repositories/postgres-forge-audit-repository.js';
 import { PostgresExecutionRepository } from './repositories/postgres-execution-repository.js';
 import { PostgresServiceRepository } from './repositories/postgres-service-repository.js';
 import { PostgresOutcomeRepository } from './outcomes/outcome-repository.js';
@@ -22,6 +23,9 @@ import { PostgresEvaluationRepository } from './repositories/postgres-evaluation
 import { PostgresAutonomyGrantRepository } from './repositories/postgres-autonomy-grant-repository.js';
 import { PostgresExternalSideEffectRepository } from './repositories/postgres-external-side-effect-repository.js';
 import { PostgresRevenueSessionRepository } from './repositories/postgres-revenue-session-repository.js';
+import { PostgresConnectorIntentRepository } from './repositories/postgres-connector-intent-repository.js';
+import { PostgresConnectorBindingRepository } from './repositories/postgres-connector-binding-repository.js';
+import { PostgresInteroperabilityLinkRepository } from './repositories/postgres-interoperability-link-repository.js';
 import { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
 
 /**
@@ -41,6 +45,8 @@ export interface DataRepositories {
   actors: PostgresActorRepository;
   /** Sentinel v0.2: pre-auth, read-only Keycloak identity -> Runtime Principal lookup. */
   identityBindings: PostgresIdentityBindingRepository;
+  /** Runtime-owned Forge v0.2 append-only security evidence. */
+  forgeAudit: PostgresForgeAuditRepository;
   executions: PostgresExecutionRepository;
   services: PostgresServiceRepository;
   outcomes: PostgresOutcomeRepository;
@@ -56,7 +62,19 @@ export interface DataRepositories {
   revenueSessions: PostgresRevenueSessionRepository;
   /** IE-001 / IE-002 — ImplementationCase delivery records. */
   implementationCases: PostgresImplementationCaseRepository;
+  /** UIF-001: immutable references, not an alternative execution ledger. */
+  interoperabilityLinks: PostgresInteroperabilityLinkRepository;
+  /** UIF-002: read-only post-auth connector admission bindings. */
+  connectorBindings: PostgresConnectorBindingRepository;
+  /** UIF-003: immutable intake receipts, not dispatch state. */
+  connectorIntents: PostgresConnectorIntentRepository;
 }
+
+/**
+ * Repositories available inside {@link DataLayer.transaction}. Forge audit is
+ * left out: it acknowledges durable commits, which an open transaction cannot.
+ */
+export type TransactionRepositories = Omit<DataRepositories, 'forgeAudit'>;
 
 /** Builds the repository set over any query surface (pool or tx client). */
 export function buildRepositories(db: Queryable): DataRepositories {
@@ -69,6 +87,7 @@ export function buildRepositories(db: Queryable): DataRepositories {
     telemetry: new PostgresTelemetrySink(db),
     actors: new PostgresActorRepository(db),
     identityBindings: new PostgresIdentityBindingRepository(db),
+    forgeAudit: new PostgresForgeAuditRepository(db),
     executions: new PostgresExecutionRepository(db),
     services: new PostgresServiceRepository(db),
     outcomes: new PostgresOutcomeRepository(db),
@@ -78,7 +97,16 @@ export function buildRepositories(db: Queryable): DataRepositories {
     externalSideEffects: new PostgresExternalSideEffectRepository(db),
     revenueSessions: new PostgresRevenueSessionRepository(db),
     implementationCases: new PostgresImplementationCaseRepository(db),
+    interoperabilityLinks: new PostgresInteroperabilityLinkRepository(db),
+    connectorBindings: new PostgresConnectorBindingRepository(db),
+    connectorIntents: new PostgresConnectorIntentRepository(db),
   };
+}
+
+function buildTransactionRepositories(tx: Queryable): TransactionRepositories {
+  const repos: Partial<DataRepositories> = buildRepositories(tx);
+  delete repos.forgeAudit;
+  return repos as TransactionRepositories;
 }
 
 /**
@@ -96,9 +124,9 @@ export interface DataLayer extends DataRepositories {
   /**
    * Runs `fn` with a repository set bound to a single transaction — the atomic
    * multi-write boundary (docs/phase-2.md §Transactions). All writes commit
-   * together or roll back together.
+   * together or roll back together. Append Forge audit evidence outside it.
    */
-  transaction<T>(fn: (repos: DataRepositories) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (repos: TransactionRepositories) => Promise<T>): Promise<T>;
   /** Closes the pool. Idempotent-safe to call once at shutdown. */
   close(): Promise<void>;
 }
@@ -124,7 +152,7 @@ export function createDataLayer(config: DataLayerConfig): DataLayer {
     ...repos,
     pool,
     migrate: () => runMigrations(pool),
-    transaction: (fn) => withTransaction(scoped ?? pool, (tx) => fn(buildRepositories(tx))),
+    transaction: (fn) => withTransaction(scoped ?? pool, (tx) => fn(buildTransactionRepositories(tx))),
     close: () => pool.end(),
   };
 }

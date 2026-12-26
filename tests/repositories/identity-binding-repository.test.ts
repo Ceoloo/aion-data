@@ -64,6 +64,32 @@ describe('Sentinel identity bindings (real Postgres)', () => {
     expect(await dl.identityBindings.getActive(input)).toBeUndefined();
   });
 
+  it('does not cache a previously active identity after revocation', async () => {
+    await insert();
+    const lookup = { issuer, subject, clientId };
+    expect(await dl.identityBindings.getActive(lookup)).toBeDefined();
+    await dl.pool.query(`UPDATE aion_auth.principal_bindings SET status = 'revoked' WHERE subject = $1`, [subject]);
+    expect(await dl.identityBindings.getActive(lookup)).toBeUndefined();
+  });
+
+  it('defaults new identity bindings to disabled and keeps PUBLIC out of the trust root', async () => {
+    const actor = makeHuman('Default Disabled Operator');
+    await dl.actors.save(actor);
+    await dl.pool.query(
+      `INSERT INTO aion_auth.principal_bindings
+       (issuer,subject,client_id,principal_id,actor_id,kind,tenant_ids,roles,provisioned_by,changed_by)
+       VALUES ($1,$2,$3,'principal-default',$4,'operator',ARRAY['tenant-a'],ARRAY['invoke'],'owner','owner')`,
+      [issuer, subject, clientId, actor.actorId],
+    );
+    expect(await dl.identityBindings.getActive({issuer,subject,clientId})).toBeUndefined();
+    const result = await dl.pool.query(`
+      SELECT count(*)::int AS grants FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r',c.relowner))) a
+      WHERE n.nspname='aion_auth' AND c.relname='principal_bindings' AND a.grantee=0
+    `);
+    expect(result.rows[0]?.grants).toBe(0);
+  });
+
   it('rejects invalid roles and non-operator approval at SQL boundary', async () => {
     await insert();
     await expect(dl.pool.query(`UPDATE aion_auth.principal_bindings

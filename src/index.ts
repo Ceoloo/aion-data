@@ -17,6 +17,7 @@ export {
   buildRepositories,
   type DataLayer,
   type DataRepositories,
+  type TransactionRepositories,
 } from './data-layer.js';
 
 // ── Configuration + DB primitives (injectable; no global connection) ────────
@@ -44,6 +45,7 @@ export { PostgresTelemetrySink } from './repositories/postgres-telemetry-sink.js
 // ── aion-data-local repositories (no Core port) ─────────────────────────────
 export { PostgresActorRepository } from './repositories/postgres-actor-repository.js';
 export { PostgresIdentityBindingRepository, type ActiveIdentityBinding } from './repositories/postgres-identity-binding-repository.js';
+export { PostgresForgeAuditRepository, type ForgeAuditRecord, type ForgeAuditAck } from './repositories/postgres-forge-audit-repository.js';
 export { PostgresExecutionRepository } from './repositories/postgres-execution-repository.js';
 export { PostgresServiceRepository } from './repositories/postgres-service-repository.js';
 export { PostgresRevenueSessionRepository, type RevenueSessionRow } from './repositories/postgres-revenue-session-repository.js';
@@ -58,6 +60,31 @@ export { PostgresEvaluationRepository } from './repositories/postgres-evaluation
 export { PostgresAutonomyGrantRepository } from './repositories/postgres-autonomy-grant-repository.js';
 export { PostgresExternalSideEffectRepository } from './repositories/postgres-external-side-effect-repository.js';
 export { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
+
+export {
+  PostgresInteroperabilityLinkRepository,
+  INTEROPERABILITY_SOURCES,
+  type InteroperabilitySource,
+  type InteroperabilityKey,
+  type InteroperabilityTarget,
+  type InteroperabilityLink,
+} from './repositories/postgres-interoperability-link-repository.js';
+
+export {
+  PostgresConnectorBindingRepository,
+  CONNECTOR_OPERATIONS,
+  type ConnectorOperation,
+  type ConnectorBindingKey,
+  type ActiveConnectorBinding,
+} from './repositories/postgres-connector-binding-repository.js';
+
+export {
+  PostgresConnectorIntentRepository,
+  type ConnectorIntentKey,
+  type ConnectorIntentInput,
+  type ConnectorIntentReceipt,
+  type ConnectorIntentAcceptance,
+} from './repositories/postgres-connector-intent-repository.js';
 
 // ── Migrations ──────────────────────────────────────────────────────────────
 export {
