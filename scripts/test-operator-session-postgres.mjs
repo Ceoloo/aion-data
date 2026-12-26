@@ -43,7 +43,7 @@ test('real isolated PostgreSQL: additive migration, least privilege, races and e
   await bootstrap.pool.query('CREATE DATABASE aion_operator_session_test');
   admin=dl('fixture_admin',dbName);
   const probe=await admin.pool.query('SELECT current_database() AS db,inet_server_addr() AS addr');assert.deepEqual(probe.rows[0],{db:dbName,addr:null});
-  const applied=await admin.migrate();assert.equal(applied.length,21);assert.ok(applied.every(x=>x.status==='applied'));assert.equal(applied.at(-1).version,'0021');assert.ok((await admin.migrate()).every(x=>x.status==='skipped'));
+  const applied=await admin.migrate();assert.equal(applied.length,23);assert.ok(applied.every(x=>x.status==='applied'));assert.deepEqual(applied.slice(-3).map(x=>x.version),['0021','0022','0023']);assert.ok((await admin.migrate()).every(x=>x.status==='skipped'));
   await admin.actors.save(actorA);await admin.actors.save(actorB);
   for(const [s,identity,subject] of [[scopeA,identityA,'fixture-alice'],[scopeB,identityB,'fixture-bob']]){
    await admin.pool.query(`INSERT INTO aion_auth.principal_bindings(issuer,subject,client_id,principal_id,actor_id,kind,tenant_ids,roles,status,provisioned_by,changed_by) VALUES ($1,$2,$3,$4,$5,'operator',$6,ARRAY['invoke'],'active','fixture','fixture')`,[s.issuer,subject,s.clientId,identity.principalId,identity.actorId,[s.tenantId]]);

@@ -70,6 +70,12 @@ export interface DataRepositories {
   connectorIntents: PostgresConnectorIntentRepository;
 }
 
+/**
+ * Repositories available inside {@link DataLayer.transaction}. Forge audit is
+ * left out: it acknowledges durable commits, which an open transaction cannot.
+ */
+export type TransactionRepositories = Omit<DataRepositories, 'forgeAudit'>;
+
 /** Builds the repository set over any query surface (pool or tx client). */
 export function buildRepositories(db: Queryable): DataRepositories {
   return {
@@ -97,6 +103,12 @@ export function buildRepositories(db: Queryable): DataRepositories {
   };
 }
 
+function buildTransactionRepositories(tx: Queryable): TransactionRepositories {
+  const repos: Partial<DataRepositories> = buildRepositories(tx);
+  delete repos.forgeAudit;
+  return repos as TransactionRepositories;
+}
+
 /**
  * The AION Data layer: the durable repository set plus lifecycle operations.
  *
@@ -112,9 +124,9 @@ export interface DataLayer extends DataRepositories {
   /**
    * Runs `fn` with a repository set bound to a single transaction — the atomic
    * multi-write boundary (docs/phase-2.md §Transactions). All writes commit
-   * together or roll back together.
+   * together or roll back together. Append Forge audit evidence outside it.
    */
-  transaction<T>(fn: (repos: DataRepositories) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (repos: TransactionRepositories) => Promise<T>): Promise<T>;
   /** Closes the pool. Idempotent-safe to call once at shutdown. */
   close(): Promise<void>;
 }
@@ -140,7 +152,7 @@ export function createDataLayer(config: DataLayerConfig): DataLayer {
     ...repos,
     pool,
     migrate: () => runMigrations(pool),
-    transaction: (fn) => withTransaction(scoped ?? pool, (tx) => fn(buildRepositories(tx))),
+    transaction: (fn) => withTransaction(scoped ?? pool, (tx) => fn(buildTransactionRepositories(tx))),
     close: () => pool.end(),
   };
 }
