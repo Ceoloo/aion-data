@@ -35,6 +35,27 @@ procedure, never a Runtime or Sentinel public API. Starting state defaults
 to `disabled`; activation requires explicit admin update. Tighten runtime
 grants, disable mappings or revoke actors to contain compromised identities.
 
+### Change history (0024)
+
+PostgreSQL, not the caller, controls a binding's `version`, `updated_at` and history:
+
+- Any real change advances `version` by one, so access that is revoked and later restored never returns to an earlier version. Code that pins a session to a version can rely on this.
+- Every insert, update and delete adds a row to the append-only `aion_auth.principal_binding_history`, in the same transaction, with the full binding and the database login. Bindings that existed before 0024 get one `baseline` row; earlier changes cannot be recovered.
+- Issuer, subject, client ID and original provisioner cannot be edited. Principal, actor, kind, tenants, roles, status and expiry can, under a new version.
+- A deleted and re-created sign-in continues its version numbers.
+- `aion_app` cannot read or write the history.
+
+Name the person making the change:
+
+```sql
+BEGIN;
+SET LOCAL aion.changed_by = 'loo';
+UPDATE aion_auth.principal_bindings SET status = 'revoked' WHERE ...;
+COMMIT;
+```
+
+Without it, the change is recorded under the database login (`db:<login>`), so an urgent revocation is never refused. The table owner can still disable the triggers or truncate `principal_bindings`, so this is not tamper-proof storage.
+
 ### Migration and rollout
 
 1. Review SQL, staging DB role ACLs and privilege tests; run an isolated

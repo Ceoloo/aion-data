@@ -27,4 +27,4 @@ COMMIT;
 
 Without it, the change is recorded under the database login (`db:<login>`), so an urgent revocation is never refused. `changed_by` is what the writer claimed; `db_login` is what PostgreSQL saw.
 
-Limits: the table owner can still disable triggers or truncate `connector_bindings`, so this is not tamper-proof storage. Use separate logins per person and export the history off the database. `aion_auth.principal_bindings` (0015) does not have this protection yet.
+Limits: the table owner can still disable triggers or truncate `connector_bindings`, so this is not tamper-proof storage. Use separate logins per person and export the history off the database. Sign-in bindings follow the same rules from 0024; see [sentinel-identity-bindings.md](../sentinel-identity-bindings.md).
