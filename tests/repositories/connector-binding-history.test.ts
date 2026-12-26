@@ -124,6 +124,48 @@ describe('connector binding version and history: enforced by PostgreSQL', () => 
     ]);
     expect(await receipt(1, 'code.review', 'issue:1')).toBeUndefined();
   });
+  it('names the editor the same way on creation as on later changes', async () => {
+    await owner.pool.query('DELETE FROM aion_auth.connector_bindings');
+    const client = await owner.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL aion.changed_by = 'bob'");
+      await client.query(
+        `INSERT INTO aion_auth.connector_bindings
+          (tenant_id,source,source_instance,principal_id,actor_id,principal_kind,permissions,expires_at,provisioned_by,changed_by)
+         VALUES ('tenant-a','paperclip','ops-1',$1,$2,'agent-worker',ARRAY['reference.read'],now()+interval '1 hour','alice','alice')`,
+        [principal, actorId]);
+      await client.query('COMMIT');
+    } finally { client.release(); }
+    expect((await binding())?.changed_by).toBe('bob');
+    expect((await history()).at(-1)).toMatchObject({ operation: 'insert', changed_by: 'bob' });
+  });
+  it('ignores a caller-supplied version, so versions cannot be used up on purpose', async () => {
+    await owner.pool.query('DELETE FROM aion_auth.connector_bindings');
+    await insert(2147483647);
+    expect((await binding())?.version).toBe(2);
+    await owner.pool.query("UPDATE aion_auth.connector_bindings SET status='revoked'");
+    expect((await binding())?.version).toBe(3);
+  });
+  it('an exhausted binding can still be shut off, but never becomes active again', async () => {
+    // Only a row that predates 0022 can hold this version; write one as the owner.
+    await owner.pool.query(`BEGIN;
+      ALTER TABLE aion_auth.connector_bindings DISABLE TRIGGER USER;
+      UPDATE aion_auth.connector_bindings SET version = 2147483647;
+      ALTER TABLE aion_auth.connector_bindings ENABLE TRIGGER USER;
+      COMMIT`);
+    expect((await receipt(2147483647, 'code.review', 'issue:1'))?.inserted).toBe(true);
+    await expect(owner.pool.query("UPDATE aion_auth.connector_bindings SET capabilities = capabilities || '{deployment.execute}'"))
+      .rejects.toMatchObject({ code: '23514' });
+    await owner.pool.query("UPDATE aion_auth.connector_bindings SET status='disabled'");
+    await owner.pool.query("UPDATE aion_auth.connector_bindings SET status='revoked'");
+    expect(await receipt(2147483647, 'code.review', 'issue:2')).toBeUndefined();
+    await expect(owner.pool.query("UPDATE aion_auth.connector_bindings SET status='active'"))
+      .rejects.toMatchObject({ code: '23514' });
+    expect((await history()).map((h) => [h.version, h.status])).toEqual([
+      [1, 'active'], [2147483647, 'disabled'], [2147483647, 'revoked'],
+    ]);
+  });
   it('a rolled-back change leaves no record', async () => {
     const client = await owner.pool.connect();
     try {

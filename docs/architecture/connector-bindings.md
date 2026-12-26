@@ -13,9 +13,10 @@ PostgreSQL, not the caller, now controls a binding's `version`, `updated_at` and
 - Any real change advances `version` by one. Receipts must name the current version, so work prepared under older powers is refused.
 - Every insert, update and delete adds a row to `aion_auth.connector_binding_history`, in the same transaction, with the full grant and the database login. Bindings that existed before 0022 get one `baseline` row; earlier changes cannot be recovered.
 - The binding's identity (tenant, source, instance, principal, actor, kind) cannot be edited. Revoke it and create another.
-- A deleted and re-created binding continues its version numbers.
+- PostgreSQL assigns versions, ignoring one supplied on insert. A deleted and re-created binding continues its version numbers.
+- A binding from before 0022 that already holds the largest integer version can still be disabled or revoked, but never made active again.
 
-Name the person making the change:
+Name the person making the change. This works the same way when creating, changing or deleting a binding:
 
 ```sql
 BEGIN;

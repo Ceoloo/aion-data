@@ -26,9 +26,10 @@ CREATE TABLE aion_auth.connector_binding_history (
   recorded_at     timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 -- One row per version; a delete is recorded beside the last version it removed.
+-- The integer maximum is exempt: see the exhausted case in the write trigger.
 CREATE UNIQUE INDEX connector_binding_history_version_idx
   ON aion_auth.connector_binding_history (tenant_id, source, source_instance, principal_id, version)
-  WHERE operation <> 'delete';
+  WHERE operation <> 'delete' AND version < 2147483647;
 
 -- The name for this change: SET LOCAL aion.changed_by, else a changed_by the
 -- writer altered in this statement, else the database login. Never the previous
@@ -46,11 +47,17 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, 
 DECLARE last_version integer;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    -- A deleted and re-created binding must never reuse an earlier version.
+    -- The database assigns versions; a caller-supplied one is ignored. A deleted
+    -- and re-created binding must never reuse an earlier version.
     SELECT max(h.version) INTO last_version FROM aion_auth.connector_binding_history h
      WHERE h.tenant_id = NEW.tenant_id AND h.source = NEW.source
        AND h.source_instance = NEW.source_instance AND h.principal_id = NEW.principal_id;
-    NEW.version := greatest(NEW.version, coalesce(last_version, 0) + 1);
+    IF last_version = 2147483647 THEN
+      RAISE EXCEPTION 'connector binding versions are exhausted; use another source instance or principal'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    NEW.version := coalesce(last_version, 0) + 1;
+    NEW.changed_by := aion_auth.connector_binding_editor(NULL, NEW.changed_by);
     RETURN NEW;
   END IF;
 
@@ -65,11 +72,20 @@ BEGIN
     RAISE EXCEPTION 'connector binding identity is immutable; revoke it and create another'
       USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.version NOT IN (OLD.version, OLD.version + 1) THEN
+  IF OLD.version = 2147483647 THEN
+    -- Exhausted (only possible for a row older than 0022). Shutting it off must
+    -- still work, so keep the version; it can never be active again, so no two
+    -- active grants ever share a version.
+    IF NEW.status = 'active' OR NEW.version <> OLD.version THEN
+      RAISE EXCEPTION 'connector binding versions are exhausted; it can only be disabled or revoked'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF NEW.version NOT IN (OLD.version, OLD.version + 1) THEN
     RAISE EXCEPTION 'connector binding version must advance by one from %', OLD.version
       USING ERRCODE = 'check_violation';
+  ELSE
+    NEW.version := OLD.version + 1;
   END IF;
-  NEW.version := OLD.version + 1;
   NEW.changed_by := aion_auth.connector_binding_editor(OLD.changed_by, NEW.changed_by);
   NEW.updated_at := clock_timestamp();
   RETURN NEW;
