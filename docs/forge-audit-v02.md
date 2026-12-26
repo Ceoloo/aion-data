@@ -4,7 +4,7 @@
 
 Migration 0016 adds the canonical public.forge_audit_events table. It must be applied only through the authorized AION Data migrator, first against disposable PostgreSQL 16 staging. It is NOT a Forge product-owned database or an alternate authorization service.
 
-The PostgresForgeAuditRepository accepts a strict allowlist of event fields with immutable event UUIDs and a SHA256 fingerprint. A second identical event UUID is acknowledged only if the stored fingerprint matches; conflicting/reused IDs are denied. The return value {eventId,committed:true} is sent only after both INSERT and exact readback succeed. No bearer credentials, prompt contents, terminal history or arbitrary payloads are stored.
+The PostgresForgeAuditRepository accepts a strict allowlist of event fields with immutable event UUIDs and a SHA256 fingerprint. A second identical event UUID is acknowledged only if the stored fingerprint matches; conflicting/reused IDs are denied. The return value {eventId,committed:true} is sent only after both INSERT and exact readback succeed outside an open transaction. Inside one, append() throws instead of acknowledging, and DataLayer.transaction does not offer forgeAudit. Principal IDs follow the identity registry's format (migration 0023), including names such as service/forge. No bearer credentials, prompt contents, terminal history or arbitrary payloads are stored.
 
 ## Security
 

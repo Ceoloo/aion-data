@@ -17,6 +17,7 @@ export {
   buildRepositories,
   type DataLayer,
   type DataRepositories,
+  type TransactionRepositories,
 } from './data-layer.js';
 
 // ── Configuration + DB primitives (injectable; no global connection) ────────
