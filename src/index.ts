@@ -144,3 +144,9 @@ export {
   DATA_ERROR_CODES,
   type DataErrorCode,
 } from './errors/index.js';
+
+// Unmounted, private fixture candidate only; not a DataRepositories/default pool.
+export { createFixtureOperatorSessionStores, fixtureOperatorSocket,
+  type FixtureOperatorStoreOptions, type FlowScope, type FlowRecord,
+  type SessionScope, type SessionRecord, type VaultRecord,
+} from './operator-session/store.js';
