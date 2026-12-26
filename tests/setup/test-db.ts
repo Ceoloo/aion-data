@@ -63,4 +63,11 @@ export async function truncateAll(dl: DataLayer): Promise<void> {
     `TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE`,
   );
   await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings CASCADE');
+  // Binding history is append-only and outlives its binding, so versions would
+  // carry across tests. Only the table owner can lift the guard, as done here.
+  await dl.pool.query(`BEGIN;
+    ALTER TABLE aion_auth.connector_binding_history DISABLE TRIGGER connector_binding_history_locked;
+    TRUNCATE aion_auth.connector_binding_history;
+    ALTER TABLE aion_auth.connector_binding_history ENABLE TRIGGER connector_binding_history_locked;
+    COMMIT`);
 }
