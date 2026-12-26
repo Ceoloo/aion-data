@@ -64,7 +64,7 @@ try {
   assert.deepEqual(all.slice(0,15).map(m => [m.version,m.name,m.checksum]),
                    prior.readMigrations().map(m => [m.version,m.name,m.checksum]));
   const upgrade = await owner.migrate();
-  assert.deepEqual(upgrade.filter(r => r.status === 'applied').map(r => r.version), ['0016','0017','0018','0019','0020','0022']);
+  assert.deepEqual(upgrade.filter(r => r.status === 'applied').map(r => r.version), ['0016','0017','0018','0019','0020','0022','0023']);
   const after = await ledger();
   assert.deepEqual(after.slice(0,15), before);
   assert.deepEqual(after.map(r => [r.version,r.name,r.checksum]), all.map(m => [m.version,m.name,m.checksum]));
