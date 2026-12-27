@@ -99,6 +99,18 @@ export {
   type LabelSnapshot,
   type LabelVersions,
 } from './repositories/postgres-label-repository.js';
+export {
+  PostgresCrmRepository,
+  CrmRefusedError,
+  CRM_KINDS,
+  type CrmAccess,
+  type CrmBusy,
+  type CrmChange,
+  type CrmKind,
+  type CrmPage,
+  type CrmRefusal,
+  type CrmRow,
+} from './repositories/postgres-crm-repository.js';
 
 // ── Migrations ──────────────────────────────────────────────────────────────
 export {

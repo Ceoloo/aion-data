@@ -27,6 +27,7 @@ import { PostgresConnectorIntentRepository } from './repositories/postgres-conne
 import { PostgresConnectorBindingRepository } from './repositories/postgres-connector-binding-repository.js';
 import { PostgresInteroperabilityLinkRepository } from './repositories/postgres-interoperability-link-repository.js';
 import { PostgresLabelRepository } from './repositories/postgres-label-repository.js';
+import { PostgresCrmRepository } from './repositories/postgres-crm-repository.js';
 import { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
 
 /**
@@ -71,6 +72,8 @@ export interface DataRepositories {
   connectorIntents: PostgresConnectorIntentRepository;
   /** Music Label: shared records. Use only inside {@link DataLayer.transaction}. */
   label: PostgresLabelRepository;
+  /** CRM, Calendars and Conversations: shared records. Use only inside {@link DataLayer.transaction}. */
+  crm: PostgresCrmRepository;
 }
 
 /**
@@ -104,6 +107,7 @@ export function buildRepositories(db: Queryable): DataRepositories {
     connectorBindings: new PostgresConnectorBindingRepository(db),
     connectorIntents: new PostgresConnectorIntentRepository(db),
     label: new PostgresLabelRepository(db),
+    crm: new PostgresCrmRepository(db),
   };
 }
 

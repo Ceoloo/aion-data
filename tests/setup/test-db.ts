@@ -25,6 +25,8 @@ export function createTestDataLayer(): DataLayer {
 
 /** The canonical tables, most-dependent first (order is moot under CASCADE). */
 export const ALL_TABLES = [
+  'crm_records',
+  'crm_state',
   'label_earnings',
   'label_agreements',
   'label_releases',
@@ -67,11 +69,16 @@ export async function truncateAll(dl: DataLayer): Promise<void> {
   await dl.pool.query(
     `TRUNCATE ${ALL_TABLES.join(', ')} RESTART IDENTITY CASCADE`,
   );
-  await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings, aion_auth.label_members CASCADE');
+  await dl.pool.query('TRUNCATE aion_auth.connector_bindings, aion_auth.principal_bindings, aion_auth.label_members, aion_auth.crm_members CASCADE');
   await dl.pool.query(`BEGIN;
     ALTER TABLE aion_auth.label_history DISABLE TRIGGER label_history_locked;
     TRUNCATE aion_auth.label_history;
     ALTER TABLE aion_auth.label_history ENABLE TRIGGER label_history_locked;
+    COMMIT`);
+  await dl.pool.query(`BEGIN;
+    ALTER TABLE aion_auth.crm_history DISABLE TRIGGER crm_history_keep;
+    TRUNCATE aion_auth.crm_history;
+    ALTER TABLE aion_auth.crm_history ENABLE TRIGGER crm_history_keep;
     COMMIT`);
   // Binding history is append-only and outlives its binding, so versions would
   // carry across tests. Only the table owner can lift the guard, as done here.
