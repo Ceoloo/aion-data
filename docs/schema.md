@@ -488,6 +488,8 @@ have a reference. Nothing here should ever hold a secret; secrets live in the
 | `evaluation_results` | INTERNAL | Performance evidence; may be tenant-scoped. |
 | `autonomy_grants` | CONFIDENTIAL | Earned authority; tenant-scoped. |
 | `external_side_effects` | CONFIDENTIAL | External mutation ledger; tenant-scoped. |
+| `label_artists`, `label_releases`, `label_state` | INTERNAL | Music Label records; see [architecture/music-label.md](architecture/music-label.md). |
+| `label_agreements`, `label_earnings` | RESTRICTED | Contract terms and royalties; need `restricted` membership. |
 | `revenue_sessions` | CONFIDENTIAL | Opaque product checkpoints / finals; may embed PII by reference. |
 
 Payloads and metadata should carry **references**, not sensitive raw data

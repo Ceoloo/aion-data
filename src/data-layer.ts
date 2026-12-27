@@ -26,6 +26,7 @@ import { PostgresRevenueSessionRepository } from './repositories/postgres-revenu
 import { PostgresConnectorIntentRepository } from './repositories/postgres-connector-intent-repository.js';
 import { PostgresConnectorBindingRepository } from './repositories/postgres-connector-binding-repository.js';
 import { PostgresInteroperabilityLinkRepository } from './repositories/postgres-interoperability-link-repository.js';
+import { PostgresLabelRepository } from './repositories/postgres-label-repository.js';
 import { PostgresImplementationCaseRepository } from './repositories/postgres-implementation-case-repository.js';
 
 /**
@@ -68,6 +69,8 @@ export interface DataRepositories {
   connectorBindings: PostgresConnectorBindingRepository;
   /** UIF-003: immutable intake receipts, not dispatch state. */
   connectorIntents: PostgresConnectorIntentRepository;
+  /** Music Label: shared records. Use only inside {@link DataLayer.transaction}. */
+  label: PostgresLabelRepository;
 }
 
 /**
@@ -100,6 +103,7 @@ export function buildRepositories(db: Queryable): DataRepositories {
     interoperabilityLinks: new PostgresInteroperabilityLinkRepository(db),
     connectorBindings: new PostgresConnectorBindingRepository(db),
     connectorIntents: new PostgresConnectorIntentRepository(db),
+    label: new PostgresLabelRepository(db),
   };
 }
 
