@@ -3,7 +3,7 @@ import type { MigrationResult } from './migrations/runner.js';
 import { runMigrations } from './migrations/runner.js';
 import type { DataLayerConfig } from './db/config.js';
 import type { Queryable } from './db/client.js';
-import { TenantScopedPool } from './db/tenant-scope.js';
+import { TenantReader, TenantScopedPool } from './db/tenant-scope.js';
 import { createPool } from './db/client.js';
 import { withTransaction } from './db/transaction.js';
 import { PostgresMissionRepository } from './repositories/postgres-mission-repository.js';
@@ -121,7 +121,23 @@ function buildTransactionRepositories(tx: Queryable): TransactionRepositories {
  * and this object is what a Core Orchestrator is wired to.
  */
 export interface DataLayer extends DataRepositories {
-  /** The underlying pool, for advanced/inspection use. */
+  /**
+   * Extra reads bound to the current tenant, for queries no repository covers.
+   * Refuses to run without a tenant, so also when `tenantContext` is not set.
+   */
+  readonly tenantReader: TenantReader;
+  /**
+   * INTERNAL/ADMIN ONLY: the raw connection pool. It ignores `tenantContext`;
+   * its queries carry no tenant, whatever request they run in. For health
+   * checks, pool events, migrations and operator tooling. Never use it to answer
+   * a tenant's request: use a repository or {@link DataLayer.tenantReader}.
+   */
+  readonly adminPool: pg.Pool;
+  /**
+   * The same raw pool as {@link DataLayer.adminPool}, under its old name.
+   * @deprecated Use `tenantReader` for tenant reads, or `adminPool` where a
+   * query is deliberately not tenant-scoped.
+   */
   readonly pool: pg.Pool;
   /** Applies all pending migrations (idempotent). */
   migrate(): Promise<MigrationResult[]>;
@@ -154,6 +170,8 @@ export function createDataLayer(config: DataLayerConfig): DataLayer {
 
   return {
     ...repos,
+    tenantReader: new TenantReader(pool, config.tenantContext ?? (() => undefined)),
+    adminPool: pool,
     pool,
     migrate: () => runMigrations(pool),
     transaction: (fn) => withTransaction(scoped ?? pool, (tx) => fn(buildTransactionRepositories(tx))),

@@ -26,6 +26,7 @@ export { createPool, type Queryable } from './db/client.js';
 export { withTransaction } from './db/transaction.js';
 export {
   TenantScopedPool,
+  TenantReader,
   applyTenant,
   TENANT_SETTING,
   type TenantContext,

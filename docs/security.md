@@ -55,6 +55,29 @@ append-only adapters.
   optimistic-concurrency version checks.
 - `missions`, `actors`, `outcomes` are mutable with audited `updated_at`.
 
+## Tenant scope and the raw pool
+
+With `tenantContext` set, repositories and `DataLayer.transaction` run on
+connections whose `aion.tenant_id` is the current tenant. Three ways to query:
+
+| Surface | Tenant | Use for |
+|---|---|---|
+| Repositories, `transaction` | the current one, set on every checkout | everything they cover |
+| `tenantReader.query(sql, params)` | the current one, for one read-only statement; refuses without one | extra reads no repository covers |
+| `adminPool` (old name `pool`, deprecated) | none | health checks, pool events, migrations, operator tooling |
+
+- A connection that carried a tenant is cleared before it is reused, and closed
+  if that fails or it was left inside a transaction. A raw query as the app role
+  therefore sees only tenant-less rows, never an earlier caller's. This costs up
+  to two short round trips per repository call.
+- Not covered: code that runs its own `set_config('aion.tenant_id', …, false)`
+  on a raw connection. Use `applyTenant`, which clears itself on release.
+- All of this relies on Row Level Security, which does not bind superusers,
+  `BYPASSRLS` roles or (unless forced) table owners. Tables without a tenant
+  policy, such as `runs`, `missions`, `workflows`, `outcomes`, `events`,
+  `telemetry_records`, `actors`, `evaluation_results`, `external_side_effects`
+  and `revenue_sessions`, are not filtered by any of the three surfaces.
+
 ## Secrets
 
 - **No secrets in this repository — ever.** `.env.example` contains placeholders
