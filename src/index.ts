@@ -86,6 +86,20 @@ export {
   type ConnectorIntentAcceptance,
 } from './repositories/postgres-connector-intent-repository.js';
 
+export {
+  PostgresLabelRepository,
+  LabelRefusedError,
+  type LabelAccess,
+  type LabelAgreement,
+  type LabelArtist,
+  type LabelChange,
+  type LabelEarning,
+  type LabelRefusal,
+  type LabelRelease,
+  type LabelSnapshot,
+  type LabelVersions,
+} from './repositories/postgres-label-repository.js';
+
 // ── Migrations ──────────────────────────────────────────────────────────────
 export {
   runMigrations,
