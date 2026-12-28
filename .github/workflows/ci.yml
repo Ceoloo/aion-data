@@ -123,7 +123,7 @@ jobs:
       matrix:
         include:
           - core_scope: existing pin
-            core_ref: 7eca6a208224fda0de00e8549ba73d3542b2f2bb
+            core_ref: 9c10ebbc39d01b9c3ba9b8743654dce00c101e12
           - core_scope: proposed Core pin (test only)
             core_ref: d609d96517e3fb0bf58f1876f12b1f4c9465b252
     permissions:
