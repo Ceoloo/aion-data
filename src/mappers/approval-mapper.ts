@@ -29,7 +29,7 @@ export function rowToApprovalRequest(row: ApprovalRow): ApprovalRequest {
     ...(row.decided_at !== null ? { decidedAt: toIsoOrUndefined(row.decided_at) } : {}),
     ...(row.decided_by !== null ? { decidedBy: row.decided_by } : {}),
     ...(row.note !== null ? { note: row.note } : {}),
-    ...(row.expires_at !== null ? { expiresAt: toIsoOrUndefined(row.expires_at) } : {}),
+    ...(row.expires_at !== null ? { expiresAt: readExpiry(row.expires_at) } : {}),
     ...(row.consumed_at !== null ? { consumedAt: toIsoOrUndefined(row.consumed_at) } : {}),
   });
   if (!parsed.success) {
@@ -39,6 +39,16 @@ export function rowToApprovalRequest(row: ApprovalRow): ApprovalRequest {
     });
   }
   return parsed.data;
+}
+
+/**
+ * PostgreSQL can hold expiries the contract cannot express: `infinity` (which
+ * the driver returns as a number), BC dates, years past 9999. Such a row stays
+ * readable and counts as expired, so nothing runs on an expiry nobody can read.
+ */
+function readExpiry(value: unknown): string {
+  const year = value instanceof Date ? value.getUTCFullYear() : NaN;
+  return year >= 0 && year <= 9999 ? toIso(value as Date) : new Date(0).toISOString();
 }
 
 /** Column values for INSERT/UPSERT. `metadataObject` guards the snapshot shape. */
