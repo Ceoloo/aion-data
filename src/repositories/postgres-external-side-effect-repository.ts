@@ -31,13 +31,15 @@ export class PostgresExternalSideEffectRepository {
     }
   }
 
+  /** A key means something only inside its tenant: the same key elsewhere is another write. */
   async getByIdempotencyKey(
     idempotencyKey: string,
+    tenantId: string,
   ): Promise<ExternalSideEffect | undefined> {
     try {
       const { rows } = await this.db.query<ExternalSideEffectRow>(
-        'SELECT * FROM external_side_effects WHERE idempotency_key = $1',
-        [idempotencyKey],
+        'SELECT * FROM external_side_effects WHERE tenant_id = $1 AND idempotency_key = $2',
+        [tenantId, idempotencyKey],
       );
       const row = rows[0];
       return row ? rowToExternalSideEffect(row) : undefined;
@@ -75,13 +77,13 @@ export class PostgresExternalSideEffectRepository {
   }
 
   /**
-   * Insert-or-return existing by idempotency_key.
+   * Insert-or-return existing by tenant and idempotency_key.
    * Returns `{ effect, inserted }` so callers can distinguish first write vs replay.
    */
   async saveOnce(
     effect: ExternalSideEffect,
   ): Promise<{ effect: ExternalSideEffect; inserted: boolean }> {
-    const existing = await this.getByIdempotencyKey(effect.idempotencyKey);
+    const existing = await this.getByIdempotencyKey(effect.idempotencyKey, effect.tenantId);
     if (existing) {
       return { effect: existing, inserted: false };
     }
@@ -119,7 +121,7 @@ export class PostgresExternalSideEffectRepository {
       return { effect, inserted: true };
     } catch (err) {
       // Unique race: another writer won — return their row.
-      const raced = await this.getByIdempotencyKey(effect.idempotencyKey);
+      const raced = await this.getByIdempotencyKey(effect.idempotencyKey, effect.tenantId);
       if (raced) {
         return { effect: raced, inserted: false };
       }

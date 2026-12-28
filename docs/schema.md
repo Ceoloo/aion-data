@@ -25,6 +25,7 @@ Current inventory (plus internal `schema_migrations`):
 | `0012` | `implementation_cases.delivery_status` += `activation_ready`, `active` (IE-002) |
 | `0013` | `services.status` += `inactive` (Secure Automation stubs) |
 | `0014` | Agent Identity Registry columns on `actors` (AIO-44 / SIS-AG-02) |
+| `0027` | `external_side_effects`: key unique per tenant |
 
 This layer is **complete for the P0 revenue workflow contracts** (outcomes +
 `revenue_sessions` + events). It is not incomplete — remaining gaps are
@@ -408,8 +409,9 @@ Unique partial index: at most one **active** grant per scope.
 ## `external_side_effects`
 
 Idempotent ledger for live third-party mutations (e.g. GoHighLevel)
-(migration `0008`). Unique `idempotency_key` prevents duplicate external writes
-on retry. GHL owns CRM state; AION owns governance truth.
+(migration `0008`). `idempotency_key` is unique inside its tenant (`0027`), which
+prevents duplicate external writes on retry without letting one tenant's key
+affect another. GHL owns CRM state; AION owns governance truth.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -417,7 +419,7 @@ on retry. GHL owns CRM state; AION owns governance truth.
 | `execution_id` | text | |
 | `tenant_id` | text | |
 | `service_key` | text | |
-| `idempotency_key` | text UNIQUE | |
+| `idempotency_key` | text | UNIQUE with `tenant_id` (`0027`). |
 | `external_resource_id`,`external_request_id` | text? | |
 | `requested_action` | text | |
 | `approval_id` | text? | |
