@@ -18,7 +18,9 @@ import { approvalToColumns, rowToApprovalRequest } from '../mappers/approval-map
  * after a process restart resumes the exact original run. `save` upserts on
  * `approval_id`; the DB's coherence CHECK guarantees a decided approval always
  * carries a decider and a decision time, so a contradictory state cannot be
- * persisted. Approval authority (no self-approval, single decision) remains a
+ * persisted. A decision and its use are final: `compareAndSave` moves the row in
+ * one conditional UPDATE, and `save` keeps a recorded decision or consumption
+ * when it is handed an older copy. Approval authority (no self-approval, single decision) remains a
  * Core policy rule — it is NOT reimplemented in SQL.
  */
 export class PostgresApprovalStore implements ApprovalStore {
@@ -49,12 +51,12 @@ export class PostgresApprovalStore implements ApprovalStore {
            $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15, $16
          )
          ON CONFLICT (approval_id) DO UPDATE SET
-           status = EXCLUDED.status,
-           decided_at = EXCLUDED.decided_at,
-           decided_by = EXCLUDED.decided_by,
-           note = EXCLUDED.note,
+           status = CASE WHEN approvals.status = 'pending' THEN EXCLUDED.status ELSE approvals.status END,
+           decided_at = CASE WHEN approvals.status = 'pending' THEN EXCLUDED.decided_at ELSE approvals.decided_at END,
+           decided_by = CASE WHEN approvals.status = 'pending' THEN EXCLUDED.decided_by ELSE approvals.decided_by END,
+           note = CASE WHEN approvals.status = 'pending' THEN EXCLUDED.note ELSE approvals.note END,
            expires_at = EXCLUDED.expires_at,
-           consumed_at = EXCLUDED.consumed_at,
+           consumed_at = COALESCE(approvals.consumed_at, EXCLUDED.consumed_at),
            execution_id = EXCLUDED.execution_id,
            tenant_id = EXCLUDED.tenant_id,
            updated_at = now()`,
@@ -67,6 +69,29 @@ export class PostgresApprovalStore implements ApprovalStore {
       );
     } catch (err) {
       throw wrap('save approval', err, { approvalId: request.approvalId });
+    }
+  }
+
+  /** One conditional UPDATE: PostgreSQL's row lock picks the single winner. */
+  async compareAndSave(
+    request: ApprovalRequest,
+    expectedStatus: ApprovalStatus,
+  ): Promise<boolean> {
+    const c = approvalToColumns(request);
+    try {
+      const { rowCount } = await this.db.query(
+        `UPDATE approvals SET
+           status = $3, decided_at = $4, decided_by = $5, note = $6,
+           consumed_at = $7, updated_at = now()
+         WHERE approval_id = $1 AND status = $2 AND consumed_at IS NULL`,
+        [
+          c.approval_id, expectedStatus, c.status, c.decided_at, c.decided_by,
+          c.note, c.consumed_at,
+        ],
+      );
+      return rowCount === 1;
+    } catch (err) {
+      throw wrap('decide approval', err, { approvalId: request.approvalId });
     }
   }
 

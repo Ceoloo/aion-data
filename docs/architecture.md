@@ -88,7 +88,7 @@ submit(command)
        └─ ALLOW              → execute → run: completed|failed, events, telemetry
 
 resume(decision)                       (after a process restart)
-  └─ approvalGate.decide → approvalStore.get/save    → approvals
+  └─ approvalGate.decide/consume → get/compareAndSave → approvals (one winner)
   └─ runRepository.get(approval.runId)               → the SAME run
   └─ execute → run: completed, approval.granted + execution.* events, telemetry
 ```

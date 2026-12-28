@@ -154,6 +154,89 @@ describe('PostgresApprovalStore', () => {
     expect(grantedB.map((a) => a.approvalId)).toEqual([approvalB.approvalId]);
   });
 
+  // The two layers stand for two processes sharing one database.
+  it('compareAndSave lets exactly one of many concurrent decisions win', async () => {
+    const { command, run, human } = await seed();
+    const other = createTestDataLayer();
+    try {
+      for (let round = 0; round < 20; round += 1) {
+        const approval = makeApproval(run, command);
+        await dl.approvals.save(approval);
+        const next = (i: number) => ({
+          ...approval,
+          status: i % 2 ? ('granted' as const) : ('rejected' as const),
+          decidedAt: '2026-02-01T01:00:00.000Z',
+          decidedBy: human.actorId,
+          note: `decision ${i}`,
+        });
+        const won = await Promise.all(
+          Array.from({ length: 10 }, (_, i) =>
+            (i < 5 ? dl : other).approvals.compareAndSave(next(i), 'pending'),
+          ),
+        );
+        expect(won.filter(Boolean)).toHaveLength(1);
+        expect(await dl.approvals.get(approval.approvalId)).toEqual(next(won.indexOf(true)));
+      }
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('compareAndSave consumes a grant once and never touches an unknown row', async () => {
+    const { command, run, human } = await seed();
+    const approval = makeApproval(run, command);
+    expect(await dl.approvals.compareAndSave(approval, 'pending')).toBe(false);
+    const granted = {
+      ...approval,
+      status: 'granted' as const,
+      decidedAt: '2026-02-01T01:00:00.000Z',
+      decidedBy: human.actorId,
+    };
+    await dl.approvals.save(approval);
+    expect(await dl.approvals.compareAndSave(granted, 'pending')).toBe(true);
+    const consumed = { ...granted, consumedAt: '2026-02-01T01:00:01.000Z' };
+    const uses = await Promise.all(
+      Array.from({ length: 5 }, () => dl.approvals.compareAndSave(consumed, 'granted')),
+    );
+    expect(uses.filter(Boolean)).toHaveLength(1);
+    expect(await dl.approvals.get(approval.approvalId)).toEqual(consumed);
+  });
+
+  it('save with an older copy cannot reopen a decision or free a consumed approval', async () => {
+    const { command, run, human } = await seed();
+    const pending = makeApproval(run, command);
+    await dl.approvals.save(pending);
+    const consumed = {
+      ...pending,
+      status: 'granted' as const,
+      decidedAt: '2026-02-01T01:00:00.000Z',
+      decidedBy: human.actorId,
+      note: 'ok',
+      consumedAt: '2026-02-01T01:00:01.000Z',
+    };
+    await dl.approvals.save(consumed);
+
+    // What a late "link the approval to its execution" write looks like.
+    await dl.approvals.save({ ...pending, tenantId: 'tenant-a' });
+    expect(await dl.approvals.get(pending.approvalId)).toEqual({ ...consumed, tenantId: 'tenant-a' });
+  });
+
+  it.each(['infinity', '-infinity', '0044-03-15 12:00:00+00 BC', '20000-01-01 00:00:00+00'])(
+    'reads a row whose expiry is %s as expired instead of failing',
+    async (stored) => {
+      const { command, run } = await seed();
+      const approval = makeApproval(run, command);
+      await dl.approvals.save(approval);
+      await dl.pool.query('UPDATE approvals SET expires_at = $2 WHERE approval_id = $1', [
+        approval.approvalId,
+        stored,
+      ]);
+      const got = await dl.approvals.get(approval.approvalId);
+      expect(got).toEqual({ ...approval, expiresAt: '1970-01-01T00:00:00.000Z' });
+      expect(await dl.approvals.list('pending')).toHaveLength(1);
+    },
+  );
+
   it('returns undefined for an unknown approval', async () => {
     const { command, run } = await seed();
     const approval = makeApproval(run, command);
