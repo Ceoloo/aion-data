@@ -1,7 +1,7 @@
 import type { ExecutionObject, ExecutionId, RunId } from '@aion/core';
 import type { Queryable } from '../db/client.js';
 import type { ExecutionRow } from '../types/database.js';
-import { toPersistenceError, type DataError } from '../errors/index.js';
+import { ConcurrencyError, toPersistenceError, type DataError } from '../errors/index.js';
 import {
   executionToColumns,
   rowToExecution,
@@ -100,10 +100,16 @@ export class PostgresExecutionRepository {
     }
   }
 
+  /**
+   * Insert, or update the same execution. An id already held by another run,
+   * tenant or actor is refused, and a finished record keeps its result: later
+   * saves may annotate it (outcome, evaluation) but not reopen it. The agent
+   * address stays as first recorded.
+   */
   async save(exe: ExecutionObject): Promise<void> {
     const c = executionToColumns(exe);
     try {
-      await this.db.query(
+      const { rowCount } = await this.db.query(
         `INSERT INTO executions (
            execution_id, actor_id, agent_uri, tenant_id, domain,
            company_id, venture_id, project_id, parent_execution_id, root_execution_id,
@@ -117,9 +123,7 @@ export class PostgresExecutionRepository {
            $21::jsonb, $22, $23, $24, $25::jsonb, $26, $27, $28::jsonb, $29, $30
          )
          ON CONFLICT (execution_id) DO UPDATE SET
-           actor_id = EXCLUDED.actor_id,
-           agent_uri = EXCLUDED.agent_uri,
-           tenant_id = EXCLUDED.tenant_id,
+           agent_uri = COALESCE(executions.agent_uri, EXCLUDED.agent_uri),
            domain = EXCLUDED.domain,
            company_id = EXCLUDED.company_id,
            venture_id = EXCLUDED.venture_id,
@@ -138,7 +142,12 @@ export class PostgresExecutionRepository {
            started_at = EXCLUDED.started_at,
            completed_at = EXCLUDED.completed_at,
            metadata = EXCLUDED.metadata,
-           updated_at = EXCLUDED.updated_at`,
+           updated_at = EXCLUDED.updated_at
+         WHERE executions.run_id = EXCLUDED.run_id
+           AND executions.actor_id = EXCLUDED.actor_id
+           AND executions.tenant_id IS NOT DISTINCT FROM EXCLUDED.tenant_id
+           AND (executions.status = EXCLUDED.status
+                OR executions.status NOT IN ('succeeded', 'failed', 'denied', 'cancelled'))`,
         [
           c.execution_id, c.actor_id, c.agent_uri, c.tenant_id, c.domain,
           c.company_id, c.venture_id, c.project_id, c.parent_execution_id,
@@ -150,6 +159,11 @@ export class PostgresExecutionRepository {
           c.metadata, c.created_at, c.updated_at,
         ],
       );
+      if (rowCount === 0) {
+        throw new ConcurrencyError('execution id is held by another or a finished execution', {
+          executionId: exe.executionId,
+        });
+      }
     } catch (err) {
       throw wrap('save execution', err, { executionId: exe.executionId });
     }

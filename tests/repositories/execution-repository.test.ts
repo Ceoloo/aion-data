@@ -44,6 +44,61 @@ describe('PostgresExecutionRepository', () => {
     expect(byRun?.executionId).toBe(exe.executionId);
   });
 
+  describe('save never turns one record into another', () => {
+    async function stored(state: 'completed' | 'awaiting_approval', tenantId = 'tenant-a') {
+      const agent = makeAgent({ tenantId, domain: 'revenue', role: 'pipeline-ops' });
+      await dl.actors.save(agent);
+      const run = makeRun({ actorId: agent.actorId, state });
+      await dl.runs.save(run);
+      const exe = createExecutionObject({ run, agent });
+      await dl.executions.save(exe);
+      return { agent, run, exe };
+    }
+
+    it('refuses an execution id already held by another run, tenant or actor', async () => {
+      const first = await stored('awaiting_approval');
+      const sameTenant = await stored('awaiting_approval');
+      const otherTenant = await stored('awaiting_approval', 'tenant-b');
+      for (const intruder of [
+        { ...sameTenant.exe, executionId: first.exe.executionId },
+        { ...otherTenant.exe, executionId: first.exe.executionId },
+        { ...first.exe, tenantId: 'tenant-b' },
+        { ...first.exe, tenantId: undefined },
+        { ...first.exe, actorId: sameTenant.agent.actorId },
+        { ...first.exe, runId: sameTenant.run.runId },
+      ]) {
+        await expect(dl.executions.save(intruder)).rejects.toMatchObject({ code: 'CONCURRENCY' });
+      }
+      expect(await dl.executions.get(first.exe.executionId)).toEqual(first.exe);
+    });
+
+    it('refuses to reopen or change the result of a finished record', async () => {
+      const { exe } = await stored('completed');
+      for (const status of ['awaiting_approval', 'executing', 'failed', 'denied'] as const) {
+        await expect(dl.executions.save({ ...exe, status })).rejects.toMatchObject({
+          code: 'CONCURRENCY',
+        });
+      }
+      expect(await dl.executions.get(exe.executionId)).toEqual(exe);
+    });
+
+    it('still finishes an open record and annotates a finished one', async () => {
+      const { exe } = await stored('awaiting_approval');
+      const done = { ...exe, status: 'succeeded' as const };
+      await dl.executions.save(done);
+      await dl.executions.save({ ...done, outcomeSummary: 'measured later' });
+      const read = await dl.executions.get(exe.executionId);
+      expect(read?.status).toBe('succeeded');
+      expect(read?.outcomeSummary).toBe('measured later');
+    });
+
+    it('keeps the agent address the record was created with', async () => {
+      const { exe } = await stored('awaiting_approval');
+      await dl.executions.save({ ...exe, agentUri: 'agent://aion/media/writer/other' as never });
+      expect((await dl.executions.get(exe.executionId))?.agentUri).toBe(exe.agentUri);
+    });
+  });
+
   it('listByRoot returns the root and all descendants in created order', async () => {
     const agent = makeAgent({ domain: 'revenue', role: 'pipeline-ops' });
     const mission = makeMissionFixture();

@@ -59,6 +59,7 @@ describe('PostgresExternalSideEffectRepository', () => {
 
     const byKey = await dl.externalSideEffects.getByIdempotencyKey(
       'ik_contact_update_1',
+      'aion-systems',
     );
     expect(byKey?.sideEffectId).toBe(effect.sideEffectId);
 
@@ -66,6 +67,35 @@ describe('PostgresExternalSideEffectRepository', () => {
       executionId,
     });
     expect(listed).toHaveLength(1);
+  });
+
+  it('scopes the idempotency key to the tenant', async () => {
+    const effect = (tenantId: string) =>
+      createExternalSideEffect({
+        executionId: newExecutionId(),
+        tenantId,
+        serviceKey: formatServiceKey('crm.task.create', 1),
+        idempotencyKey: 'shared-key',
+        requestedAction: 'task.create',
+        performedAt: FIXED,
+        status: 'succeeded',
+        externalResourceId: `task_of_${tenantId}`,
+      });
+    expect((await dl.externalSideEffects.saveOnce(effect('tenant-a'))).inserted).toBe(true);
+    expect(
+      await dl.externalSideEffects.getByIdempotencyKey('shared-key', 'tenant-b'),
+    ).toBeUndefined();
+
+    const second = await dl.externalSideEffects.saveOnce(effect('tenant-b'));
+    expect(second.inserted).toBe(true);
+    expect(second.effect.externalResourceId).toBe('task_of_tenant-b');
+
+    // Racing writers of one tenant still end up with one row.
+    const raced = await Promise.all(
+      Array.from({ length: 5 }, () => dl.externalSideEffects.saveOnce(effect('tenant-c'))),
+    );
+    expect(raced.filter((r) => r.inserted)).toHaveLength(1);
+    expect(await dl.externalSideEffects.listForTenant('tenant-c')).toHaveLength(1);
   });
 
   it('seedMission009 inserts CRM catalog keys', async () => {
